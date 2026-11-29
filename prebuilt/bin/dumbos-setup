@@ -65,12 +65,14 @@ settings put secure emergency_gesture_enabled 0
 settings put global wifi_scan_always_enabled 0
 settings put global ble_scan_always_enabled 0
 
-# 9. RAM-aware ActivityManager cached process cap (4 on <=2.2GB RAM, 8 on >2.2GB RAM)
+# 9. RAM-aware ActivityManager cached process cap (fast Recents warm-resume without RAM bloat)
 MEM_KB=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null)
-if [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 2200000 ]; then
-    MAX_CACHED=8
+if [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 3500000 ]; then
+    MAX_CACHED=24
+elif [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 2000000 ]; then
+    MAX_CACHED=16
 else
-    MAX_CACHED=4
+    MAX_CACHED=8
 fi
 settings put global activity_manager_constants "max_cached_processes=$MAX_CACHED"
 cmd device_config put activity_manager max_cached_processes "$MAX_CACHED" >/dev/null 2>&1

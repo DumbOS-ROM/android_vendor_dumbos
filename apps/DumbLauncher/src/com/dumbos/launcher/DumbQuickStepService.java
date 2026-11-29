@@ -52,15 +52,17 @@ public class DumbQuickStepService extends Service {
     private static final String OVERVIEW_PROXY_DESCRIPTOR =
             "com.android.systemui.shared.recents.IOverviewProxy";
 
-    private static final int TRANSACTION_ON_OVERVIEW_TOGGLE = IBinder.FIRST_CALL_TRANSACTION + 6;
-    private static final int TRANSACTION_ON_OVERVIEW_SHOWN = IBinder.FIRST_CALL_TRANSACTION + 7;
-    private static final int TRANSACTION_ON_OVERVIEW_HIDDEN = IBinder.FIRST_CALL_TRANSACTION + 8;
-    private static final int TRANSACTION_ON_UNBIND = IBinder.FIRST_CALL_TRANSACTION + 35;
+    // 1-based AIDL transaction IDs from IOverviewProxy.aidl (FIRST_CALL_TRANSACTION == 1):
+    // onOverviewToggle() = 6, onOverviewShown() = 7, onOverviewHidden() = 8, onUnbind() = 35
+    private static final int TRANSACTION_ON_OVERVIEW_TOGGLE = IBinder.FIRST_CALL_TRANSACTION + 5;
+    private static final int TRANSACTION_ON_OVERVIEW_SHOWN = IBinder.FIRST_CALL_TRANSACTION + 6;
+    private static final int TRANSACTION_ON_OVERVIEW_HIDDEN = IBinder.FIRST_CALL_TRANSACTION + 7;
+    private static final int TRANSACTION_ON_UNBIND = IBinder.FIRST_CALL_TRANSACTION + 34;
 
     private static final String KEY_NAVIGATION_MODE = "navigation_mode";
     private static final int NAV_MODE_3BUTTON = 0;
 
-    private static final long HOLD_RECENTS_DELAY_MS = 195L;
+    private static final long HOLD_RECENTS_DELAY_MS = 125L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -241,6 +243,10 @@ public class DumbQuickStepService extends Service {
     private void goHome() {
         RecentsActivity.finishIfActive();
         try {
+            ActivityManager.resumeAppSwitches();
+        } catch (Throwable ignored) {
+        }
+        try {
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
             home.setPackage(getPackageName());
@@ -252,10 +258,15 @@ public class DumbQuickStepService extends Service {
 
     private void launchRecents(String action) {
         try {
+            ActivityManager.resumeAppSwitches();
+        } catch (Throwable ignored) {
+        }
+        try {
             Intent intent = new Intent(action);
             intent.setClass(this, RecentsActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
                     | Intent.FLAG_ACTIVITY_NO_ANIMATION);
             startActivity(intent);
         } catch (Throwable ignored) {
@@ -263,6 +274,10 @@ public class DumbQuickStepService extends Service {
     }
 
     private void quickSwitchPreviousApp() {
+        try {
+            ActivityManager.resumeAppSwitches();
+        } catch (Throwable ignored) {
+        }
         try {
             List<ActivityManager.RecentTaskInfo> tasks =
                     ActivityTaskManager.getInstance().getRecentTasks(
