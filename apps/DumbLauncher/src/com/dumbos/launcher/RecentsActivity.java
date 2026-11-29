@@ -6,15 +6,18 @@ import android.app.ActivityOptions;
 import android.app.ActivityTaskManager;
 import android.app.AlertDialog;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -75,6 +78,30 @@ public class RecentsActivity extends Activity {
         if (act != null && !act.isFinishing() && !act.isDestroyed()) {
             act.finish();
             act.overridePendingTransition(0, 0);
+        }
+    }
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(newBase);
+        if (newBase != null) {
+            Configuration orig = newBase.getResources().getConfiguration();
+            Configuration override = new Configuration();
+            boolean hasOverride = false;
+            if (DisplayMetrics.DENSITY_DEVICE_STABLE > 0
+                    && orig.densityDpi != DisplayMetrics.DENSITY_DEVICE_STABLE) {
+                override.densityDpi = DisplayMetrics.DENSITY_DEVICE_STABLE;
+                hasOverride = true;
+            }
+            float currentScale = orig.fontScale > 0f ? orig.fontScale : 1.0f;
+            float clampedScale = Math.max(0.85f, Math.min(1.15f, currentScale));
+            if (Math.abs(currentScale - clampedScale) > 0.01f) {
+                override.fontScale = clampedScale;
+                hasOverride = true;
+            }
+            if (hasOverride) {
+                applyOverrideConfiguration(override);
+            }
         }
     }
 
