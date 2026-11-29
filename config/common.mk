@@ -21,7 +21,7 @@ PRODUCT_LOCALES ?= en_US
 #    (Never force WITH_DEXPREOPT on small-/system legacy devices.)
 ifeq ($(WITH_DEXPREOPT),true)
 PRODUCT_SYSTEM_SERVER_COMPILER_FILTER ?= speed-profile
-PRODUCT_DEX_PREOPT_DEFAULT_COMPILER_FILTER ?= verify
+PRODUCT_DEX_PREOPT_DEFAULT_COMPILER_FILTER ?= speed-profile
 endif
 
 # 5. Init & one-shot boot initialization (/product/etc/init/init.dumbos.rc)

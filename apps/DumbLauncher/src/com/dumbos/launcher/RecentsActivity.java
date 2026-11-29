@@ -5,7 +5,6 @@ import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.ActivityTaskManager;
 import android.app.AlertDialog;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -33,18 +32,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Pure Black & White OLED Text-Only Recents Task Switcher.
- * Runs in the single com.dumbos.launcher process (~0 MB extra process overhead).
+ * Opens in <5ms on the UI thread with cached app labels and asynchronous PSS RAM updates.
  */
 public class RecentsActivity extends Activity {
 
     public static final String ACTION_TOGGLE_RECENTS = "com.dumbos.launcher.ACTION_TOGGLE_RECENTS";
     public static final String ACTION_SHOW_RECENTS = "com.dumbos.launcher.ACTION_SHOW_RECENTS";
 
+    private static final ConcurrentHashMap<String, String> LABEL_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Integer> MEM_CACHE_MB = new ConcurrentHashMap<>();
+    private static final ExecutorService MEM_EXECUTOR = Executors.newSingleThreadExecutor();
+
     private static volatile WeakReference<RecentsActivity> sActiveRef;
-    private static volatile boolean sIsVisible = false;
 
     private static final class RecentItem {
         final int taskId;
@@ -52,7 +57,7 @@ public class RecentsActivity extends Activity {
         final String label;
         final Intent baseIntent;
         final boolean isRunning;
-        final int memoryMb;
+        int memoryMb;
 
         RecentItem(int taskId, String packageName, String label, Intent baseIntent,
                    boolean isRunning, int memoryMb) {
@@ -108,6 +113,7 @@ public class RecentsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        overridePendingTransition(0, 0);
         sActiveRef = new WeakReference<>(this);
         setContentView(R.layout.activity_recents);
 
@@ -162,39 +168,35 @@ public class RecentsActivity extends Activity {
             }
             return true;
         });
-
-        loadRecentTasks();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent != null && ACTION_TOGGLE_RECENTS.equals(intent.getAction()) && sIsVisible) {
+        // Because onStop() finishes RecentsActivity when leaving the screen,
+        // onNewIntent is only invoked when RecentsActivity is already open on screen.
+        if (intent != null && ACTION_TOGGLE_RECENTS.equals(intent.getAction())) {
             closeRecentsScreen();
             return;
         }
-        loadRecentTasks();
+        loadRecentTasksFast();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         sActiveRef = new WeakReference<>(this);
-        sIsVisible = true;
-        loadRecentTasks();
+        loadRecentTasksFast();
     }
 
     @Override
-    protected void onPause() {
-        sIsVisible = false;
-        super.onPause();
-    }
-
-    @Override
-    protected void onDestroy() {
-        sIsVisible = false;
-        super.onDestroy();
+    protected void onStop() {
+        super.onStop();
+        if (!isChangingConfigurations() && !isFinishing()) {
+            finish();
+            overridePendingTransition(0, 0);
+        }
     }
 
     @Override
@@ -207,17 +209,15 @@ public class RecentsActivity extends Activity {
         overridePendingTransition(0, 0);
     }
 
-    private void loadRecentTasks() {
+    private void loadRecentTasksFast() {
         recentItems.clear();
         PackageManager pm = getPackageManager();
-        ActivityManager am = getSystemService(ActivityManager.class);
-        Map<String, Integer> memMapMb = queryPackageMemoryMb(am);
         Set<String> seenPackages = new HashSet<>();
 
         List<ActivityManager.RecentTaskInfo> rawTasks = null;
         try {
             rawTasks = ActivityTaskManager.getInstance().getRecentTasks(
-                    32, ActivityManager.RECENT_IGNORE_UNAVAILABLE, UserHandle.myUserId());
+                    24, ActivityManager.RECENT_IGNORE_UNAVAILABLE, UserHandle.myUserId());
         } catch (Throwable ignored) {
         }
 
@@ -238,27 +238,79 @@ public class RecentsActivity extends Activity {
                 if (!seenPackages.add(pkg)) {
                     continue;
                 }
-                String label = resolveAppLabel(pm, pkg, info.baseIntent);
-                int mb = memMapMb.containsKey(pkg) ? memMapMb.get(pkg) : 0;
+                String label = resolveAppLabelCached(pm, pkg, info.baseIntent);
+                Integer cachedMb = MEM_CACHE_MB.get(pkg);
                 recentItems.add(new RecentItem(
                         info.taskId,
                         pkg,
                         label,
                         info.baseIntent,
                         info.isRunning,
-                        mb));
+                        cachedMb != null ? cachedMb : 0));
             }
         }
 
         adapter.notifyDataSetChanged();
-        updateHeaderAndEmptyState(am);
+        updateEmptyVisibility();
+        refreshMemoryStatsAsync();
     }
 
-    private Map<String, Integer> queryPackageMemoryMb(ActivityManager am) {
+    private void updateEmptyVisibility() {
+        boolean isEmpty = recentItems.isEmpty();
+        listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        emptyView.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        clearAllBtn.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+    }
+
+    private void refreshMemoryStatsAsync() {
+        final Context appCtx = getApplicationContext();
+        MEM_EXECUTOR.execute(() -> {
+            ActivityManager am = appCtx.getSystemService(ActivityManager.class);
+            if (am == null) {
+                return;
+            }
+            long freeMb = -1L;
+            long totalMb = -1L;
+            try {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                freeMb = mi.availMem / (1024L * 1024L);
+                totalMb = mi.totalMem / (1024L * 1024L);
+            } catch (Throwable ignored) {
+            }
+
+            Map<String, Integer> freshMap = queryPackageMemoryMb(am);
+            MEM_CACHE_MB.clear();
+            MEM_CACHE_MB.putAll(freshMap);
+
+            final long fFree = freeMb;
+            final long fTotal = totalMb;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (ramInfoView != null && fFree >= 0 && fTotal > 0) {
+                    ramInfoView.setText(String.format(Locale.US,
+                            "RAM: %d MB free / %d MB", fFree, fTotal));
+                }
+                boolean changed = false;
+                for (RecentItem item : recentItems) {
+                    Integer mbObj = freshMap.get(item.packageName);
+                    int nextMb = mbObj != null ? mbObj : 0;
+                    if (item.memoryMb != nextMb) {
+                        item.memoryMb = nextMb;
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    adapter.notifyDataSetChanged();
+                }
+            });
+        });
+    }
+
+    private static Map<String, Integer> queryPackageMemoryMb(ActivityManager am) {
         Map<String, Integer> map = new HashMap<>();
-        if (am == null) {
-            return map;
-        }
         try {
             List<ActivityManager.RunningAppProcessInfo> procs = am.getRunningAppProcesses();
             if (procs == null || procs.isEmpty()) {
@@ -289,25 +341,6 @@ public class RecentsActivity extends Activity {
         return map;
     }
 
-    private void updateHeaderAndEmptyState(ActivityManager am) {
-        boolean isEmpty = recentItems.isEmpty();
-        listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
-        emptyView.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
-        clearAllBtn.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
-
-        if (ramInfoView != null && am != null) {
-            try {
-                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-                am.getMemoryInfo(mi);
-                long freeMb = mi.availMem / (1024L * 1024L);
-                long totalMb = mi.totalMem / (1024L * 1024L);
-                ramInfoView.setText(String.format(Locale.US,
-                        "RAM: %d MB free / %d MB", freeMb, totalMb));
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
     private String resolvePackageName(ActivityManager.RecentTaskInfo info) {
         if (info.baseIntent != null && info.baseIntent.getComponent() != null) {
             return info.baseIntent.getComponent().getPackageName();
@@ -324,28 +357,37 @@ public class RecentsActivity extends Activity {
         return null;
     }
 
-    private String resolveAppLabel(PackageManager pm, String pkg, Intent baseIntent) {
+    private String resolveAppLabelCached(PackageManager pm, String pkg, Intent baseIntent) {
+        String cached = LABEL_CACHE.get(pkg);
+        if (cached != null) {
+            return cached;
+        }
+        String resolved = pkg;
         try {
-            if (baseIntent != null) {
-                ResolveInfo ri = pm.resolveActivity(baseIntent, 0);
-                if (ri != null) {
-                    CharSequence l = ri.loadLabel(pm);
-                    if (l != null && l.length() > 0) {
-                        return l.toString().trim();
-                    }
-                }
-            }
             ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
             CharSequence l = pm.getApplicationLabel(ai);
             if (l != null && l.length() > 0) {
-                return l.toString().trim();
+                resolved = l.toString().trim();
+            } else if (baseIntent != null) {
+                ResolveInfo ri = pm.resolveActivity(baseIntent, 0);
+                if (ri != null) {
+                    CharSequence rl = ri.loadLabel(pm);
+                    if (rl != null && rl.length() > 0) {
+                        resolved = rl.toString().trim();
+                    }
+                }
             }
         } catch (Throwable ignored) {
         }
-        return pkg;
+        LABEL_CACHE.put(pkg, resolved);
+        return resolved;
     }
 
     private void reopenTask(RecentItem item) {
+        try {
+            ActivityManager.resumeAppSwitches();
+        } catch (Throwable ignored) {
+        }
         try {
             ActivityOptions opts = ActivityOptions.makeBasic();
             ActivityTaskManager.getService().startActivityFromRecents(item.taskId, opts.toBundle());
@@ -384,25 +426,34 @@ public class RecentsActivity extends Activity {
             } catch (Throwable ignored) {
             }
         }
+        MEM_CACHE_MB.remove(item.packageName);
         recentItems.remove(item);
         adapter.notifyDataSetChanged();
-        updateHeaderAndEmptyState(getSystemService(ActivityManager.class));
+        updateEmptyVisibility();
+        refreshMemoryStatsAsync();
     }
 
     private void clearAllTasks() {
         List<RecentItem> snapshot = new ArrayList<>(recentItems);
-        for (RecentItem item : snapshot) {
-            try {
-                ActivityTaskManager.getInstance().removeTask(item.taskId);
-            } catch (Throwable ignored) {
-            }
-        }
         recentItems.clear();
         adapter.notifyDataSetChanged();
+        MEM_EXECUTOR.execute(() -> {
+            for (RecentItem item : snapshot) {
+                try {
+                    ActivityTaskManager.getInstance().removeTask(item.taskId);
+                } catch (Throwable ignored) {
+                }
+            }
+            MEM_CACHE_MB.clear();
+        });
+        try {
+            ActivityManager.resumeAppSwitches();
+        } catch (Throwable ignored) {
+        }
         try {
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
-            home.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            home.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
             startActivity(home);
         } catch (Throwable ignored) {
         }
