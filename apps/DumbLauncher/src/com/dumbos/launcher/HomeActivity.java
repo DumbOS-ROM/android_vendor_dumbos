@@ -10,6 +10,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Color;
 import android.net.Uri;
@@ -18,7 +19,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -32,6 +35,7 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -68,6 +72,7 @@ public class HomeActivity extends Activity {
 
     private View homeView;
     private View drawerView;
+    private ScrollView favoritesScroll;
     private LinearLayout favoritesContainer;
     private TextView btnModePill;
     private EditText drawerSearch;
@@ -95,12 +100,37 @@ public class HomeActivity extends Activity {
     };
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(newBase);
+        if (newBase != null) {
+            Configuration orig = newBase.getResources().getConfiguration();
+            Configuration override = new Configuration();
+            boolean hasOverride = false;
+            if (DisplayMetrics.DENSITY_DEVICE_STABLE > 0
+                    && orig.densityDpi != DisplayMetrics.DENSITY_DEVICE_STABLE) {
+                override.densityDpi = DisplayMetrics.DENSITY_DEVICE_STABLE;
+                hasOverride = true;
+            }
+            float currentScale = orig.fontScale > 0f ? orig.fontScale : 1.0f;
+            float clampedScale = Math.max(0.85f, Math.min(1.15f, currentScale));
+            if (Math.abs(currentScale - clampedScale) > 0.01f) {
+                override.fontScale = clampedScale;
+                hasOverride = true;
+            }
+            if (hasOverride) {
+                applyOverrideConfiguration(override);
+            }
+        }
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
 
         homeView = findViewById(R.id.home_view);
         drawerView = findViewById(R.id.drawer_view);
+        favoritesScroll = findViewById(R.id.favorites_scroll);
         favoritesContainer = findViewById(R.id.favorites_container);
         btnModePill = findViewById(R.id.btn_mode_pill);
         drawerSearch = findViewById(R.id.drawer_search);
@@ -236,6 +266,22 @@ public class HomeActivity extends Activity {
         });
 
         homeView.setOnTouchListener((v, event) -> homeGestureDetector.onTouchEvent(event));
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (homeView != null && homeView.getVisibility() == View.VISIBLE
+                && homeGestureDetector != null
+                && (favoritesScroll == null || !favoritesScroll.canScrollVertically(1))) {
+            if (homeGestureDetector.onTouchEvent(ev)) {
+                MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                return true;
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     private void showDrawer() {
@@ -419,6 +465,8 @@ public class HomeActivity extends Activity {
             final AppEntry entry = favorites.get(i);
             TextView tv = new TextView(this);
             tv.setText(entry.label);
+            tv.setSingleLine(true);
+            tv.setEllipsize(TextUtils.TruncateAt.END);
             tv.setTextColor(Color.parseColor("#E0E0E0"));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
             tv.setPadding(0, dp(10), 0, dp(10));
