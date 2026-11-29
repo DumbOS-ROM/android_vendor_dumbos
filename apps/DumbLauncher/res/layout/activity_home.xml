@@ -29,6 +29,8 @@
                 android:layout_height="wrap_content"
                 android:layout_alignParentStart="true"
                 android:layout_alignParentTop="true"
+                android:layout_marginEnd="12dp"
+                android:layout_toStartOf="@+id/home_mode_block"
                 android:orientation="vertical">
 
                 <TextClock
@@ -55,6 +57,7 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/home_mode_block"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
@@ -95,6 +98,7 @@
 
         <!-- Center: Pure Text Favorites List (No Icons) -->
         <ScrollView
+            android:id="@+id/favorites_scroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
