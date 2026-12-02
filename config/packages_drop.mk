@@ -16,7 +16,6 @@ PRODUCT_PACKAGES += \
 
 # 3. Essential Lightweight Apps & Pure Black OLED Theme
 PRODUCT_PACKAGES += \
-    LineageBlackTheme \
     DeskClock \
     ExactCalculator \
     Glimpse \
