@@ -10,5 +10,5 @@
     android:paddingBottom="11dp"
     android:paddingStart="4dp"
     android:paddingEnd="4dp"
-    android:textColor="#E0E0E0"
+    android:textColor="@color/dumb_text_favorite"
     android:textSize="18sp" />

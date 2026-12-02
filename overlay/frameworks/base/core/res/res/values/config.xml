@@ -11,9 +11,9 @@
     <bool name="config_supportsSplitScreenMultiWindow">false</bool>
     <bool name="config_supportsBubble">false</bool>
     <bool name="config_dreamsSupported">false</bool>
-    <bool name="config_enableWallpaperService">true</bool>
+    <bool name="config_enableWallpaperService">false</bool>
     <bool name="config_supportsRoundedCornersOnWindows">false</bool>
-    <bool name="config_pinnerHomeApp">false</bool>
+    <bool name="config_pinnerHomeApp">true</bool>
 
     <!-- 3. Force Dark Mode Default (2 = MODE_NIGHT_YES) -->
     <integer name="config_defaultNightMode">2</integer>

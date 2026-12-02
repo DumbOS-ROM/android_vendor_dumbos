@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dumb_bg">#000000</color>
+    <color name="dumb_surface">#0B0B0B</color>
+    <color name="dumb_card_bg">#070707</color>
+    <color name="dumb_pill_bg">#0B0B0B</color>
+    <color name="dumb_border">#262626</color>
+    <color name="dumb_border_subtle">#1D1D1D</color>
+    <color name="dumb_divider">#161616</color>
+    <color name="dumb_divider_strong">#1C1C1C</color>
+    <color name="dumb_ripple">#22FFFFFF</color>
+    <color name="dumb_ripple_strong">#33FFFFFF</color>
+    <color name="dumb_text_primary">#F0F0F0</color>
+    <color name="dumb_text_favorite">#E0E0E0</color>
+    <color name="dumb_text_pill">#D0D0D0</color>
+    <color name="dumb_text_secondary">#888888</color>
+    <color name="dumb_text_muted">#666666</color>
+    <color name="dumb_text_hint">#555555</color>
+    <color name="dumb_accent">#FFFFFF</color>
+</resources>
