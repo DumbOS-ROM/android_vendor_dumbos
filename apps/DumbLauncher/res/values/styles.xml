@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.DumbOS" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.DumbOS" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/bg_oled_black</item>
-        <item name="android:colorBackground">#000000</item>
+        <item name="android:colorBackground">@color/dumb_bg</item>
         <item name="android:windowShowWallpaper">false</item>
-        <item name="android:statusBarColor">#000000</item>
-        <item name="android:navigationBarColor">#000000</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:textColorPrimary">#F0F0F0</item>
-        <item name="android:textColorSecondary">#888888</item>
-        <item name="android:colorControlHighlight">#22FFFFFF</item>
+        <item name="android:statusBarColor">@color/dumb_bg</item>
+        <item name="android:navigationBarColor">@color/dumb_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:textColorPrimary">@color/dumb_text_primary</item>
+        <item name="android:textColorSecondary">@color/dumb_text_secondary</item>
+        <item name="android:colorControlHighlight">@color/dumb_ripple</item>
     </style>
 
-    <style name="Theme.DumbOS.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+    <style name="Theme.DumbOS.Dialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog_mono</item>
-        <item name="android:colorBackground">#0B0B0B</item>
-        <item name="android:textColorPrimary">#F0F0F0</item>
-        <item name="android:textColorSecondary">#A0A0A0</item>
-        <item name="android:colorAccent">#FFFFFF</item>
+        <item name="android:colorBackground">@color/dumb_surface</item>
+        <item name="android:textColorPrimary">@color/dumb_text_primary</item>
+        <item name="android:textColorSecondary">@color/dumb_text_secondary</item>
+        <item name="android:colorAccent">@color/dumb_accent</item>
     </style>
 </resources>

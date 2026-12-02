@@ -12,7 +12,6 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.database.ContentObserver;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -450,7 +449,7 @@ public class HomeActivity extends Activity {
         if (favorites.isEmpty()) {
             TextView empty = new TextView(this);
             empty.setText("Open All Apps to pin favorites");
-            empty.setTextColor(Color.parseColor("#666666"));
+            empty.setTextColor(getColor(R.color.dumb_text_muted));
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             empty.setOnClickListener(v -> showDrawer());
             favoritesContainer.addView(empty);
@@ -467,7 +466,7 @@ public class HomeActivity extends Activity {
             tv.setText(entry.label);
             tv.setSingleLine(true);
             tv.setEllipsize(TextUtils.TruncateAt.END);
-            tv.setTextColor(Color.parseColor("#E0E0E0"));
+            tv.setTextColor(getColor(R.color.dumb_text_favorite));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
             tv.setPadding(0, dp(10), 0, dp(10));
             if (ripple.resourceId != 0) {
@@ -539,7 +538,7 @@ public class HomeActivity extends Activity {
         final AppEntry entry = favorites.get(index);
         final EditText input = new EditText(this);
         input.setText(entry.label);
-        input.setTextColor(Color.WHITE);
+        input.setTextColor(getColor(R.color.dumb_text_primary));
         input.setPadding(dp(16), dp(12), dp(16), dp(12));
         new AlertDialog.Builder(this, R.style.Theme_DumbOS_Dialog)
                 .setTitle("Rename")

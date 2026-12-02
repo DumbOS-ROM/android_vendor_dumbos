@@ -40,11 +40,9 @@ am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/nul
 ime enable rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1
 ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1
 
-# 5. Enforce Pure Black & White Monochrome OLED Theme
+# 5. Enforce Pure Black & White Monochrome OLED Theme as default (user can toggle Light/Dark freely later)
 settings put secure ui_night_mode 2
 cmd uimode night yes >/dev/null 2>&1
-settings put secure berry_black_theme 1
-cmd overlay enable org.lineageos.overlay.customization.blacktheme >/dev/null 2>&1
 settings put secure theme_customization_overlay_packages '{"android.theme.customization.theme_style":"MONOCHROMATIC"}'
 
 # 6. Pre-set Daltonizer mode 0 (Monochromacy) disabled by default so QS tile / Night Mode can toggle B&W
@@ -65,11 +63,11 @@ settings put secure emergency_gesture_enabled 0
 settings put global wifi_scan_always_enabled 0
 settings put global ble_scan_always_enabled 0
 
-# 9. RAM-aware ActivityManager cached process cap (fast Recents warm-resume without RAM bloat)
+# 9. RAM-aware ActivityManager cached process cap (fast warm Recents even on 2GB RAM)
 MEM_KB=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null)
 if [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 3500000 ]; then
     MAX_CACHED=24
-elif [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 2000000 ]; then
+elif [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 2200000 ]; then
     MAX_CACHED=16
 else
     MAX_CACHED=8
@@ -77,8 +75,19 @@ fi
 settings put global activity_manager_constants "max_cached_processes=$MAX_CACHED"
 cmd device_config put activity_manager max_cached_processes "$MAX_CACHED" >/dev/null 2>&1
 cmd device_config put textclassifier system_textclassifier_enabled false >/dev/null 2>&1
+cmd device_config put adservices adservice_enabled false >/dev/null 2>&1
+cmd device_config put adservices adservice_system_service_enabled false >/dev/null 2>&1
+cmd device_config put ondevicepersonalization global_kill_switch true >/dev/null 2>&1
 
-# 10. Pre-grant runtime permissions & AppOps for bundled prebuilts + MicroG
+# 10. Disable heavy APEX background packages (AdServices, OnDevicePersonalization, HealthConnect, SdkSandbox)
+for PKG in     com.android.adservices.api     com.android.federatedcompute.services     com.android.ondevicepersonalization.services     com.android.sdksandbox     com.android.healthconnect.controller     com.android.health.connect.backuprestore
+do
+    if pm path "$PKG" >/dev/null 2>&1; then
+        pm disable-user --user 0 "$PKG" >/dev/null 2>&1
+    fi
+done
+
+# 11. Pre-grant runtime permissions & AppOps for bundled prebuilts + MicroG
 appops set com.aurora.store REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1
 pm grant com.aurora.store android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
 appops set net.gsantner.markor MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1

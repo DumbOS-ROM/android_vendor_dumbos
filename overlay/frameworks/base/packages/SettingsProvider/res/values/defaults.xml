@@ -7,6 +7,7 @@
     <!-- Instant 0% window & transition animation defaults -->
     <fraction name="def_window_animation_scale">0%</fraction>
     <fraction name="def_window_transition_scale">0%</fraction>
+    <fraction name="def_animator_duration_scale">0%</fraction>
 
     <!-- Disable hidden background Wi-Fi scanning when Wi-Fi is off -->
     <integer name="def_wifi_scan_always_available">0</integer>

@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#F0F0F0"
+            android:textColor="@color/dumb_text_primary"
             android:textSize="17sp" />
 
         <TextView
@@ -34,7 +34,7 @@
             android:ellipsize="end"
             android:fontFamily="monospace"
             android:maxLines="1"
-            android:textColor="#777777"
+            android:textColor="@color/dumb_text_muted"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -49,6 +49,6 @@
         android:paddingTop="6dp"
         android:paddingBottom="6dp"
         android:text="@string/recents_close"
-        android:textColor="#D0D0D0"
+        android:textColor="@color/dumb_text_pill"
         android:textSize="11sp" />
 </LinearLayout>

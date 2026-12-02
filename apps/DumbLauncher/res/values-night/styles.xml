@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DumbOS" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_oled_black</item>
+        <item name="android:colorBackground">@color/dumb_bg</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:statusBarColor">@color/dumb_bg</item>
+        <item name="android:navigationBarColor">@color/dumb_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:textColorPrimary">@color/dumb_text_primary</item>
+        <item name="android:textColorSecondary">@color/dumb_text_secondary</item>
+        <item name="android:colorControlHighlight">@color/dumb_ripple</item>
+    </style>
+
+    <style name="Theme.DumbOS.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_mono</item>
+        <item name="android:colorBackground">@color/dumb_surface</item>
+        <item name="android:textColorPrimary">@color/dumb_text_primary</item>
+        <item name="android:textColorSecondary">@color/dumb_text_secondary</item>
+        <item name="android:colorAccent">@color/dumb_accent</item>
+    </style>
+</resources>
