@@ -63,7 +63,7 @@ settings put secure emergency_gesture_enabled 0
 settings put global wifi_scan_always_enabled 0
 settings put global ble_scan_always_enabled 0
 
-# 9. RAM-aware ActivityManager cached process cap (fast warm Recents even on 2GB RAM)
+# 9. RAM-aware ActivityManager cached process cap, Cached App Freezer & USAP pool
 MEM_KB=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null)
 if [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 3500000 ]; then
     MAX_CACHED=24
@@ -74,13 +74,25 @@ else
 fi
 settings put global activity_manager_constants "max_cached_processes=$MAX_CACHED"
 cmd device_config put activity_manager max_cached_processes "$MAX_CACHED" >/dev/null 2>&1
+cmd device_config put activity_manager_native_boot use_freezer true >/dev/null 2>&1
+cmd device_config put interaction_jank_monitor enabled false >/dev/null 2>&1
+cmd device_config put runtime_native_boot iorap_perfetto_enable false >/dev/null 2>&1
+if [ -n "$MEM_KB" ] && [ "$MEM_KB" -gt 2200000 ]; then
+    cmd device_config put runtime_native usap_pool_enabled true >/dev/null 2>&1
+fi
 cmd device_config put textclassifier system_textclassifier_enabled false >/dev/null 2>&1
 cmd device_config put adservices adservice_enabled false >/dev/null 2>&1
 cmd device_config put adservices adservice_system_service_enabled false >/dev/null 2>&1
 cmd device_config put ondevicepersonalization global_kill_switch true >/dev/null 2>&1
 
 # 10. Disable heavy APEX background packages (AdServices, OnDevicePersonalization, HealthConnect, SdkSandbox)
-for PKG in     com.android.adservices.api     com.android.federatedcompute.services     com.android.ondevicepersonalization.services     com.android.sdksandbox     com.android.healthconnect.controller     com.android.health.connect.backuprestore
+for PKG in \
+    com.android.adservices.api \
+    com.android.federatedcompute.services \
+    com.android.ondevicepersonalization.services \
+    com.android.sdksandbox \
+    com.android.healthconnect.controller \
+    com.android.health.connect.backuprestore
 do
     if pm path "$PKG" >/dev/null 2>&1; then
         pm disable-user --user 0 "$PKG" >/dev/null 2>&1
@@ -99,6 +111,12 @@ if pm path com.google.android.gms >/dev/null 2>&1; then
     pm grant com.google.android.gms android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1
     pm grant com.google.android.gms android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1
 fi
+
+# 12. Background AOT 'speed' compilation for core DumbOS UI (Home, Recents & Settings)
+(
+    cmd package compile -m speed com.dumbos.launcher >/dev/null 2>&1
+    cmd package compile -m speed com.android.settings >/dev/null 2>&1
+) &
 
 settings put system dumbos_mode "Normal"
 mkdir -p /data/local/tmp

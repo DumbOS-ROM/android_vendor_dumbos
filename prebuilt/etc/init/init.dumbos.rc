@@ -1,14 +1,18 @@
 # LineageDumb Init Configuration
-# Runs traced shutdown under native init domain, and invokes one-shot setup under
-# explicit SELinux domain transition (init -> shell_exec -> u:r:shell:s0).
+# Runs tracing/incident daemon shutdown under native init domain, and invokes
+# one-shot setup under explicit SELinux domain transition (init -> shell_exec -> u:r:shell:s0).
 
 on boot
     setprop persist.traced.enable 0
+    setprop persist.debug.perfetto.persistent_sysui_tracing_for_bugreport 0
     stop traced
     stop traced_probes
+    stop incidentd
 
 on property:sys.boot_completed=1
     setprop persist.traced.enable 0
+    setprop persist.debug.perfetto.persistent_sysui_tracing_for_bugreport 0
     stop traced
     stop traced_probes
+    stop incidentd
     exec_background u:r:shell:s0 shell shell -- /system/bin/sh /product/bin/dumbos-setup
