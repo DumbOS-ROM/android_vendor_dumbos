@@ -80,7 +80,6 @@ android_app_import {
         "FontLatoOverlay",
         "FontRubikOverlay",
         "fonts_customization.xml",
-        "fonts.xml",
         "NotoSansCJK-Regular.ttc",
         "NotoSerifCJK-Regular.ttc",
         "libtextclassifier_annotator_en_model",
