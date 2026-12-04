@@ -31,7 +31,6 @@ PRODUCT_COPY_FILES += \
 # 6. Custom System Font: OnePlus Slate (installed alongside non-CJK fallback fonts.xml;
 #    Soong fonts.xml is cleanly overridden in prebuilt/Android.bp to prevent Ninja duplicates)
 PRODUCT_COPY_FILES += \
-    vendor/dumbos/prebuilt/fonts/fonts.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/fonts.xml \
     vendor/dumbos/prebuilt/fonts/ttf/OnePlusSlate-Black.ttf:$(TARGET_COPY_OUT_SYSTEM)/fonts/OnePlusSlate-Black.ttf \
     vendor/dumbos/prebuilt/fonts/ttf/OnePlusSlate-Bold.ttf:$(TARGET_COPY_OUT_SYSTEM)/fonts/OnePlusSlate-Bold.ttf \
     vendor/dumbos/prebuilt/fonts/ttf/OnePlusSlate-Light.ttf:$(TARGET_COPY_OUT_SYSTEM)/fonts/OnePlusSlate-Light.ttf \
