@@ -85,12 +85,12 @@ cmd device_config put adservices adservice_enabled false >/dev/null 2>&1
 cmd device_config put adservices adservice_system_service_enabled false >/dev/null 2>&1
 cmd device_config put ondevicepersonalization global_kill_switch true >/dev/null 2>&1
 
-# 10. Disable heavy APEX background packages (AdServices, OnDevicePersonalization, HealthConnect, SdkSandbox)
+# 10. Disable heavy APEX background packages (AdServices, OnDevicePersonalization, HealthConnect)
+# NOTE: Keep com.android.sdksandbox enabled; PackageManagerService requires it on boot.
 for PKG in \
     com.android.adservices.api \
     com.android.federatedcompute.services \
     com.android.ondevicepersonalization.services \
-    com.android.sdksandbox \
     com.android.healthconnect.controller \
     com.android.health.connect.backuprestore
 do
