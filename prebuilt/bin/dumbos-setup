@@ -90,7 +90,6 @@ for PKG in \
     com.android.adservices.api \
     com.android.federatedcompute.services \
     com.android.ondevicepersonalization.services \
-    com.android.sdksandbox \
     com.android.healthconnect.controller \
     com.android.health.connect.backuprestore
 do
