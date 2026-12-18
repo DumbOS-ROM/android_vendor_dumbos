@@ -23,10 +23,12 @@ import android.text.TextWatcher;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.GestureDetector;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -82,6 +84,7 @@ public class HomeActivity extends Activity {
     private final List<AppEntry> favorites = new ArrayList<>();
     private ArrayAdapter<AppEntry> drawerAdapter;
     private GestureDetector homeGestureDetector;
+    private boolean favoriteDragActive;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ContentObserver modeObserver = new ContentObserver(mainHandler) {
@@ -270,6 +273,7 @@ public class HomeActivity extends Activity {
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (homeView != null && homeView.getVisibility() == View.VISIBLE
+                && !favoriteDragActive
                 && homeGestureDetector != null
                 && (favoritesScroll == null || !favoritesScroll.canScrollVertically(1))) {
             if (homeGestureDetector.onTouchEvent(ev)) {
@@ -445,6 +449,9 @@ public class HomeActivity extends Activity {
     }
 
     private void renderFavorites() {
+        for (int i = 0; i < favoritesContainer.getChildCount(); i++) {
+            favoritesContainer.getChildAt(i).animate().cancel();
+        }
         favoritesContainer.removeAllViews();
         if (favorites.isEmpty()) {
             TextView empty = new TextView(this);
@@ -472,13 +479,136 @@ public class HomeActivity extends Activity {
             if (ripple.resourceId != 0) {
                 tv.setBackgroundResource(ripple.resourceId);
             }
-            tv.setOnClickListener(v -> launchApp(entry));
-            tv.setOnLongClickListener(v -> {
-                showFavoriteOptionsDialog(index);
-                return true;
-            });
+            attachFavoriteTouch(tv, index, entry);
             favoritesContainer.addView(tv);
         }
+    }
+
+    /**
+     * Tap launches the app. Long-press picks the favorite up so it can be
+     * dragged up/down to reorder; releasing without dragging opens the
+     * options dialog (rename/remove) as before.
+     */
+    private void attachFavoriteTouch(final TextView tv, final int index, final AppEntry entry) {
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        final float[] downRawY = new float[1];
+        final boolean[] longPressed = new boolean[1];
+        final boolean[] dragged = new boolean[1];
+        final float[] maxAbsDy = new float[1];
+        final int[] targetIndex = new int[] { index };
+        final Runnable longPressRunnable = () -> {
+            longPressed[0] = true;
+            favoriteDragActive = true;
+            if (favoritesScroll != null) {
+                favoritesScroll.requestDisallowInterceptTouchEvent(true);
+            }
+            tv.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            tv.setAlpha(0.55f);
+            tv.setScaleX(1.04f);
+            tv.setScaleY(1.04f);
+            // No bringToFront(): reordering children mid-touch corrupts
+            // ViewGroup drawing order and crashes on the next frame.
+        };
+
+        // Accessibility fallback; touch itself is handled below.
+        tv.setOnClickListener(v -> launchApp(entry));
+        tv.setOnLongClickListener(v -> {
+            showFavoriteOptionsDialog(index);
+            return true;
+        });
+        tv.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    tv.setPressed(true);
+                    downRawY[0] = event.getRawY();
+                    longPressed[0] = false;
+                    dragged[0] = false;
+                    maxAbsDy[0] = 0f;
+                    targetIndex[0] = index;
+                    tv.postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float dy = event.getRawY() - downRawY[0];
+                    if (!longPressed[0]) {
+                        if (Math.abs(dy) > touchSlop) {
+                            // Finger is scrolling, not long-pressing.
+                            tv.removeCallbacks(longPressRunnable);
+                        }
+                        return true;
+                    }
+                    int itemHeight = tv.getHeight();
+                    if (itemHeight <= 0 || favorites.size() < 2) {
+                        return true;
+                    }
+                    maxAbsDy[0] = Math.max(maxAbsDy[0], Math.abs(dy));
+                    if (Math.abs(dy) > itemHeight * 0.6f) {
+                        dragged[0] = true;
+                    }
+                    float minDy = -index * itemHeight;
+                    float maxDy = (favorites.size() - 1 - index) * itemHeight;
+                    tv.setTranslationY(Math.max(minDy, Math.min(maxDy, dy)));
+                    int target = index + Math.round(dy / itemHeight);
+                    target = Math.max(0, Math.min(favorites.size() - 1, target));
+                    if (target != targetIndex[0]) {
+                        targetIndex[0] = target;
+                        tv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        for (int i = 0; i < favoritesContainer.getChildCount(); i++) {
+                            if (i == index) {
+                                continue;
+                            }
+                            float shift = 0f;
+                            if (index < i && i <= target) {
+                                shift = -itemHeight;
+                            } else if (target <= i && i < index) {
+                                shift = itemHeight;
+                            }
+                            favoritesContainer.getChildAt(i).setTranslationY(shift);
+                        }
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL: {
+                    tv.setPressed(false);
+                    tv.removeCallbacks(longPressRunnable);
+                    boolean wasLongPressed = longPressed[0];
+                    boolean wasDragged = dragged[0];
+                    favoriteDragActive = false;
+                    if (favoritesScroll != null) {
+                        favoritesScroll.requestDisallowInterceptTouchEvent(false);
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        if (wasLongPressed) {
+                            favoritesContainer.post(HomeActivity.this::renderFavorites);
+                        }
+                        return true;
+                    }
+                    if (!wasLongPressed) {
+                        if (Math.abs(event.getRawY() - downRawY[0]) <= touchSlop) {
+                            launchApp(entry);
+                        }
+                    } else if (!wasDragged && targetIndex[0] == index) {
+                        // Defer re-render past this touch dispatch; rebuilding
+                        // the child list synchronously on ACTION_UP crashes
+                        // ViewGroup.dispatchDraw on this device.
+                        favoritesContainer.post(() -> {
+                            renderFavorites();
+                            showFavoriteOptionsDialog(index);
+                        });
+                    } else {
+                        if (targetIndex[0] != index) {
+                            AppEntry moved = favorites.remove(index);
+                            favorites.add(targetIndex[0], moved);
+                            saveFavorites();
+                        }
+                        favoritesContainer.post(HomeActivity.this::renderFavorites);
+                    }
+                    return true;
+                }
+                default:
+                    return true;
+            }
+        });
     }
 
     private void launchApp(AppEntry entry) {
@@ -513,7 +643,7 @@ public class HomeActivity extends Activity {
 
     private void showFavoriteOptionsDialog(final int index) {
         final AppEntry entry = favorites.get(index);
-        String[] actions = new String[] { "Move Up", "Rename", "Remove from Home", "App Info" };
+        String[] actions = new String[] { "Move Up", "Move Down", "Rename", "Remove from Home", "App Info" };
         new AlertDialog.Builder(this, R.style.Theme_DumbOS_Dialog)
                 .setTitle(entry.label)
                 .setItems(actions, (d, which) -> {
@@ -521,13 +651,17 @@ public class HomeActivity extends Activity {
                         Collections.swap(favorites, index, index - 1);
                         saveFavorites();
                         renderFavorites();
-                    } else if (which == 1) {
-                        showRenameFavoriteDialog(index);
+                    } else if (which == 1 && index < favorites.size() - 1) {
+                        Collections.swap(favorites, index, index + 1);
+                        saveFavorites();
+                        renderFavorites();
                     } else if (which == 2) {
+                        showRenameFavoriteDialog(index);
+                    } else if (which == 3) {
                         favorites.remove(index);
                         saveFavorites();
                         renderFavorites();
-                    } else if (which == 3) {
+                    } else if (which == 4) {
                         openAppInfo(entry.packageName);
                     }
                 })
