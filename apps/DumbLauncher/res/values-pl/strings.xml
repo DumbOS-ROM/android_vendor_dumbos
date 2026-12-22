@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_mode_label">Tryb DumbOS</string>
+    <string name="all_apps">Wszystkie aplikacje</string>
+    <string name="drawer_title">WSZYSTKIE APLIKACJE (A-Z)</string>
+    <string name="search_hint">Szukaj aplikacji...</string>
+    <string name="lock_label">Zablokuj</string>
+    <string name="lock_bracket">[Zablokuj]</string>
+    <string name="mode_default">Tryb: zwykły</string>
+    <string name="recents_title">OSTATNIE</string>
+    <string name="recents_clear_all">Wyczyść wszystko</string>
+    <string name="recents_empty">Brak ostatnich aplikacji</string>
+    <string name="recents_close">Zamknij</string>
+    <string name="recents_footer_hint">Ostatnie w jednym procesie • Przytrzymaj, aby wymusić zatrzymanie</string>
+</resources>
